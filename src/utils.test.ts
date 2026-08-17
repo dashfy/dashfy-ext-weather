@@ -1,22 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  formatTempUnit,
-  geocodeCacheKey,
-  getOpenWeatherErrorMessage,
-  isOpenWeatherError,
-  roundTemp,
-} from './utils'
-
-describe('geocodeCacheKey', () => {
-  it('should lowercase and join city and country', () => {
-    expect(geocodeCacheKey('Paris', 'FR')).toBe('paris|fr')
-  })
-
-  it('should trim whitespace', () => {
-    expect(geocodeCacheKey('  Tokyo  ', ' JP ')).toBe('tokyo|jp')
-  })
-})
+import { formatTempUnit, getOpenWeatherErrorMessage, isOpenWeatherError, roundTemp } from './utils'
 
 describe('roundTemp', () => {
   it('should round to the nearest integer', () => {

@@ -4,15 +4,14 @@ import { getErrorMessage, stringifyValue } from '@getdashfy/utils'
 import type {
   CombinedWeather,
   CurrentWeather,
+  CurrentWeatherResponse,
+  DailyForecastResponse,
   ForecastDay,
-  GeoLocation,
-  OneCallCurrentResponse,
-  OneCallDailyResponse,
   WeatherForecastParams,
   WeatherLocationParams,
   WeatherUnits,
 } from './types'
-import { geocodeCacheKey, getOpenWeatherErrorMessage, isOpenWeatherError } from './utils'
+import { getOpenWeatherErrorMessage, isOpenWeatherError } from './utils'
 
 const DEFAULT_API_BASE_URL = 'https://api.openweathermap.org'
 const DEFAULT_TIMEOUT = 10_000
@@ -24,7 +23,7 @@ const DEFAULT_USER_AGENT = '@getdashfy/ext-weather'
 export interface WeatherClientConfig {
   /**
    * OpenWeatherMap API key
-   * Required. One Call API 4.0 is a separate subscription.
+   * Required. A free Current Weather & Forecast key is enough.
    * @see https://openweathermap.org/
    */
   token: string
@@ -48,8 +47,7 @@ export interface WeatherClientConfig {
 /**
  * Creates an OpenWeatherMap API client for fetching current weather and daily forecasts.
  *
- * Uses the Geocoding API to resolve `city` + `country` to coordinates, then One Call API 4.0
- * for current conditions and the 1-day timeline. Geocode results are cached in memory.
+ * Uses the free Current Weather and Daily Forecast 16 Days APIs with `q=city,country`.
  *
  * @param config - Client configuration
  * @param config.token - OpenWeatherMap API key
@@ -74,7 +72,8 @@ export interface WeatherClientConfig {
  * ```
  *
  * @see https://openweathermap.org/ - Get your OpenWeatherMap API key
- * @see https://openweathermap.org/api/one-call-4?collection=one_call_api - One Call API 4.0
+ * @see https://openweathermap.org/current - Current weather API
+ * @see https://openweathermap.org/forecast16 - Daily forecast API
  */
 export function createWeatherClient(config: WeatherClientConfig): APIRegistration {
   const {
@@ -96,8 +95,6 @@ export function createWeatherClient(config: WeatherClientConfig): APIRegistratio
         '@getdashfy/ext-weather requires the request helper. Make sure you are using @getdashfy/server',
       )
     }
-
-    const geocodeCache = new Map<string, GeoLocation>()
 
     /**
      * Build and execute a request to the OpenWeatherMap API.
@@ -145,51 +142,21 @@ export function createWeatherClient(config: WeatherClientConfig): APIRegistratio
     }
 
     /**
-     * Resolve city and country to geographic coordinates.
-     * Results are cached in memory for the lifetime of the client.
-     */
-    const geocode = async (city: string, country: string): Promise<GeoLocation> => {
-      const cacheKey = geocodeCacheKey(city, country)
-      const cached = geocodeCache.get(cacheKey)
-
-      if (cached) {
-        return cached
-      }
-
-      const results = await buildRequest<GeoLocation[]>('/geo/1.0/direct', {
-        q: `${city},${country}`,
-        limit: 1,
-      })
-
-      const location = results[0]
-
-      if (!location) {
-        throw new Error(`Weather API error: location not found for ${city}, ${country}`)
-      }
-
-      geocodeCache.set(cacheKey, location)
-
-      return location
-    }
-
-    /**
-     * Normalize a One Call current response into widget-friendly current weather.
+     * Normalize a Current Weather API response into widget-friendly current weather.
      */
     const normalizeCurrent = (
-      response: OneCallCurrentResponse,
+      response: CurrentWeatherResponse,
       city: string,
       country: string,
     ): CurrentWeather => {
-      const record = response.data[0]
-
-      if (!record) {
+      if (!response.main) {
         throw new Error(`Weather API error: no current weather for ${city}, ${country}`)
       }
 
       return {
-        temp: record.temp,
-        feelsLike: record.feels_like,
-        weather: record.weather ?? [],
+        temp: response.main.temp,
+        feelsLike: response.main.feels_like,
+        weather: response.weather ?? [],
         city,
         country,
         units,
@@ -197,10 +164,10 @@ export function createWeatherClient(config: WeatherClientConfig): APIRegistratio
     }
 
     /**
-     * Normalize a One Call 1-day timeline into forecast days, sliced to `limit`.
+     * Normalize a Daily Forecast API response into forecast days, sliced to `limit`.
      */
-    const normalizeForecast = (response: OneCallDailyResponse, limit: number): ForecastDay[] => {
-      return (response.data ?? []).slice(0, limit).map((record) => ({
+    const normalizeForecast = (response: DailyForecastResponse, limit: number): ForecastDay[] => {
+      return (response.list ?? []).slice(0, limit).map((record) => ({
         dt: record.dt,
         temp: {
           min: record.temp.min,
@@ -211,17 +178,15 @@ export function createWeatherClient(config: WeatherClientConfig): APIRegistratio
     }
 
     /**
-     * Fetch current weather for a geocoded city.
+     * Fetch current weather for a city and country.
      */
     const fetchCurrent = async ({
       city,
       country,
       lang = DEFAULT_LANG,
     }: WeatherLocationParams): Promise<CurrentWeather> => {
-      const { lat, lon } = await geocode(city, country)
-      const response = await buildRequest<OneCallCurrentResponse>('/data/4.0/onecall/current', {
-        lat,
-        lon,
+      const response = await buildRequest<CurrentWeatherResponse>('/data/2.5/weather', {
+        q: `${city},${country}`,
         units,
         lang,
       })
@@ -230,7 +195,7 @@ export function createWeatherClient(config: WeatherClientConfig): APIRegistratio
     }
 
     /**
-     * Fetch a daily forecast for a geocoded city.
+     * Fetch a daily forecast for a city and country.
      */
     const fetchForecast = async ({
       city,
@@ -238,10 +203,9 @@ export function createWeatherClient(config: WeatherClientConfig): APIRegistratio
       lang = DEFAULT_LANG,
       limit = DEFAULT_LIMIT,
     }: WeatherForecastParams): Promise<ForecastDay[]> => {
-      const { lat, lon } = await geocode(city, country)
-      const response = await buildRequest<OneCallDailyResponse>('/data/4.0/onecall/timeline/1day', {
-        lat,
-        lon,
+      const response = await buildRequest<DailyForecastResponse>('/data/2.5/forecast/daily', {
+        q: `${city},${country}`,
+        cnt: limit,
         units,
         lang,
       })
@@ -266,22 +230,20 @@ export function createWeatherClient(config: WeatherClientConfig): APIRegistratio
 
       /**
        * Get current weather and a daily forecast in a single call.
-       * Geocodes once, then fetches current and 1-day timeline in parallel.
+       * Fetches current and daily forecast in parallel.
        */
       combined: async (params: WeatherForecastParams): Promise<CombinedWeather> => {
         const { city, country, lang = DEFAULT_LANG, limit = DEFAULT_LIMIT } = params
-        const { lat, lon } = await geocode(city, country)
 
         const [currentResponse, forecastResponse] = await Promise.all([
-          buildRequest<OneCallCurrentResponse>('/data/4.0/onecall/current', {
-            lat,
-            lon,
+          buildRequest<CurrentWeatherResponse>('/data/2.5/weather', {
+            q: `${city},${country}`,
             units,
             lang,
           }),
-          buildRequest<OneCallDailyResponse>('/data/4.0/onecall/timeline/1day', {
-            lat,
-            lon,
+          buildRequest<DailyForecastResponse>('/data/2.5/forecast/daily', {
+            q: `${city},${country}`,
+            cnt: limit,
             units,
             lang,
           }),

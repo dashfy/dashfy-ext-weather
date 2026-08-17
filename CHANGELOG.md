@@ -4,8 +4,8 @@
 
 ### Initial Release
 
-First public release of the Dashfy weather extension — a widget and data client for current conditions and multi-day forecasts via [OpenWeatherMap One Call API 4.0](https://openweathermap.org/api/one-call-4?collection=one_call_api).
+First public release of the Dashfy weather extension — a widget and data client for current conditions and multi-day forecasts via the free [OpenWeatherMap Current Weather](https://openweathermap.org/current) and [Daily Forecast](https://openweathermap.org/forecast16) APIs.
 
-- **Weather API client** (`createWeatherClient`) with geocoding, current conditions, daily forecast, and a combined endpoint.
+- **Weather API client** (`createWeatherClient`) with current conditions, daily forecast, and a combined endpoint.
 - **Weather widget**: current temperature, description, and a configurable multi-day forecast.
 - Real-time updates via WebSocket subscriptions and full Dashfy theme (light/dark) support.

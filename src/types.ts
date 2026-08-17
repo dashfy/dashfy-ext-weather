@@ -7,80 +7,51 @@ export interface WeatherCondition {
   icon: string
 }
 
-export interface GeoLocation {
-  name: string
-  lat: number
-  lon: number
-  country: string
-  state?: string
-}
-
 export interface OpenWeatherError {
   cod: number | string
   message: string
   parameters?: string[]
 }
 
-export interface OneCallCurrentRecord {
-  dt: number
-  sunrise?: number
-  sunset?: number
-  temp: number
-  feels_like: number
-  pressure?: number
-  humidity?: number
-  dew_point?: number
-  uvi?: number
-  clouds?: number
-  visibility?: number
-  wind_speed?: number
-  wind_deg?: number
-  wind_gust?: number
+export interface CurrentWeatherResponse {
+  name: string
   weather: WeatherCondition[]
-}
-
-export interface OneCallCurrentResponse {
-  lat: number
-  lon: number
-  timezone?: string
-  timezone_offset?: number
-  data: OneCallCurrentRecord[]
-}
-
-export interface OneCallDailyTemp {
-  day?: number
-  min: number
-  max: number
-  night?: number
-  eve?: number
-  morn?: number
-}
-
-export interface OneCallDailyRecord {
+  main: {
+    temp: number
+    feels_like: number
+    temp_min?: number
+    temp_max?: number
+    pressure?: number
+    humidity?: number
+  }
+  sys?: {
+    country?: string
+  }
   dt: number
-  sunrise?: number
-  sunset?: number
-  temp: OneCallDailyTemp
-  feels_like?: {
+  cod: number
+}
+
+export interface DailyForecastItem {
+  dt: number
+  temp: {
     day?: number
+    min: number
+    max: number
     night?: number
     eve?: number
     morn?: number
   }
-  pressure?: number
-  humidity?: number
   weather: WeatherCondition[]
-  clouds?: number
-  pop?: number
-  uvi?: number
 }
 
-export interface OneCallDailyResponse {
-  lat: number
-  lon: number
-  timezone?: string
-  timezone_offset?: number
-  data: OneCallDailyRecord[]
+export interface DailyForecastResponse {
+  city?: {
+    name?: string
+    country?: string
+  }
+  cnt?: number
+  list: DailyForecastItem[]
+  cod: number | string
 }
 
 export interface CurrentWeather {

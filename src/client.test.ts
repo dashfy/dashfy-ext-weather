@@ -10,25 +10,22 @@ const mockLogger = {
   debug: vi.fn(),
 }
 
-const geoResult = [{ name: 'Paris', lat: 48.8566, lon: 2.3522, country: 'FR' }]
-
 const currentResponse = {
-  lat: 48.8566,
-  lon: 2.3522,
-  data: [
-    {
-      dt: 1_700_000_000,
-      temp: 18.4,
-      feels_like: 17.2,
-      weather: [{ id: 800, main: 'Clear', description: 'sky is clear', icon: '01d' }],
-    },
-  ],
+  name: 'Paris',
+  weather: [{ id: 800, main: 'Clear', description: 'sky is clear', icon: '01d' }],
+  main: {
+    temp: 18.4,
+    feels_like: 17.2,
+  },
+  sys: { country: 'FR' },
+  dt: 1_700_000_000,
+  cod: 200,
 }
 
 const forecastResponse = {
-  lat: 48.8566,
-  lon: 2.3522,
-  data: [
+  city: { name: 'Paris', country: 'FR' },
+  cnt: 4,
+  list: [
     {
       dt: 1_700_000_000,
       temp: { min: 12.1, max: 20.4 },
@@ -50,6 +47,7 @@ const forecastResponse = {
       weather: [{ id: 600, main: 'Snow', description: 'light snow', icon: '13d' }],
     },
   ],
+  cod: '200',
 }
 
 const requestUrls = (mockRequest: ReturnType<typeof vi.fn>): string[] =>
@@ -57,15 +55,11 @@ const requestUrls = (mockRequest: ReturnType<typeof vi.fn>): string[] =>
 
 const createMockRequest = () =>
   vi.fn().mockImplementation(({ url }: { url: string }) => {
-    if (url.includes('/geo/1.0/direct')) {
-      return Promise.resolve(geoResult)
-    }
-
-    if (url.includes('/onecall/current')) {
+    if (url.includes('/data/2.5/weather')) {
       return Promise.resolve(currentResponse)
     }
 
-    if (url.includes('/timeline/1day')) {
+    if (url.includes('/data/2.5/forecast/daily')) {
       return Promise.resolve(forecastResponse)
     }
 
@@ -93,7 +87,7 @@ describe('createWeatherClient', () => {
   })
 
   describe('current endpoint', () => {
-    it('should geocode then fetch current weather', async () => {
+    it('should fetch current weather by city and country', async () => {
       const mockRequest = createMockRequest()
       const client = createWeatherClient({ token: 'test-token' })
       const api = client({ logger: mockLogger, request: mockRequest })
@@ -102,23 +96,13 @@ describe('createWeatherClient', () => {
 
       expect(mockRequest).toHaveBeenCalledWith(
         expect.objectContaining({
-          url: expect.stringContaining('/geo/1.0/direct'),
+          url: expect.stringContaining('/data/2.5/weather'),
           method: 'GET',
         }),
       )
-      expect(mockRequest).toHaveBeenCalledWith(
-        expect.objectContaining({
-          url: expect.stringContaining('/data/4.0/onecall/current'),
-        }),
-      )
 
-      const geoUrl = requestUrls(mockRequest).find((url) => url.includes('/geo/1.0/direct'))
-      expect(geoUrl).toContain('q=Paris%2CFR')
-      expect(geoUrl).toContain('appid=test-token')
-
-      const currentUrl = requestUrls(mockRequest).find((url) => url.includes('/onecall/current'))
-      expect(currentUrl).toContain('lat=48.8566')
-      expect(currentUrl).toContain('lon=2.3522')
+      const currentUrl = requestUrls(mockRequest).find((url) => url.includes('/data/2.5/weather'))
+      expect(currentUrl).toContain('q=Paris%2CFR')
       expect(currentUrl).toContain('units=metric')
       expect(currentUrl).toContain('lang=en')
       expect(currentUrl).toContain('appid=test-token')
@@ -132,32 +116,10 @@ describe('createWeatherClient', () => {
         units: 'metric',
       })
     })
-
-    it('should reuse the geocode cache for the same city', async () => {
-      const mockRequest = createMockRequest()
-      const client = createWeatherClient({ token: 'test-token' })
-      const api = client({ logger: mockLogger, request: mockRequest })
-
-      await api.current!({ city: 'Paris', country: 'FR' })
-      await api.current!({ city: 'Paris', country: 'FR' })
-
-      const geoCalls = requestUrls(mockRequest).filter((url) => url.includes('/geo/1.0/direct'))
-      expect(geoCalls).toHaveLength(1)
-    })
-
-    it('should throw when the city cannot be geocoded', async () => {
-      const mockRequest = vi.fn().mockResolvedValue([])
-      const client = createWeatherClient({ token: 'test-token' })
-      const api = client({ logger: mockLogger, request: mockRequest })
-
-      await expect(api.current!({ city: 'Narnia', country: 'XX' })).rejects.toThrow(
-        'Weather API error: location not found for Narnia, XX',
-      )
-    })
   })
 
   describe('forecast endpoint', () => {
-    it('should slice the daily timeline to the requested limit', async () => {
+    it('should request the daily forecast with cnt and slice to the limit', async () => {
       const mockRequest = createMockRequest()
       const client = createWeatherClient({ token: 'test-token' })
       const api = client({ logger: mockLogger, request: mockRequest })
@@ -168,11 +130,14 @@ describe('createWeatherClient', () => {
         limit: 2,
       })) as ForecastDay[]
 
-      expect(mockRequest).toHaveBeenCalledWith(
-        expect.objectContaining({
-          url: expect.stringContaining('/data/4.0/onecall/timeline/1day'),
-        }),
+      const forecastUrl = requestUrls(mockRequest).find((url) =>
+        url.includes('/data/2.5/forecast/daily'),
       )
+      expect(forecastUrl).toContain('q=Paris%2CFR')
+      expect(forecastUrl).toContain('cnt=2')
+      expect(forecastUrl).toContain('units=metric')
+      expect(forecastUrl).toContain('appid=test-token')
+
       expect(result).toHaveLength(2)
       expect(result[0]).toEqual({
         dt: 1_700_000_000,
@@ -188,12 +153,16 @@ describe('createWeatherClient', () => {
 
       const result = (await api.forecast!({ city: 'Paris', country: 'FR' })) as ForecastDay[]
 
+      const forecastUrl = requestUrls(mockRequest).find((url) =>
+        url.includes('/data/2.5/forecast/daily'),
+      )
+      expect(forecastUrl).toContain('cnt=3')
       expect(result).toHaveLength(3)
     })
   })
 
   describe('combined endpoint', () => {
-    it('should geocode once and fetch current and forecast in parallel', async () => {
+    it('should fetch current and forecast in parallel', async () => {
       const mockRequest = createMockRequest()
       const client = createWeatherClient({ token: 'test-token' })
       const api = client({ logger: mockLogger, request: mockRequest })
@@ -205,14 +174,19 @@ describe('createWeatherClient', () => {
         limit: 2,
       })) as CombinedWeather
 
-      const geoCalls = requestUrls(mockRequest).filter((url) => url.includes('/geo/1.0/direct'))
-      expect(geoCalls).toHaveLength(1)
-
+      expect(requestUrls(mockRequest)).toHaveLength(2)
       expect(result.current.temp).toBe(18.4)
       expect(result.forecast).toHaveLength(2)
 
-      const currentUrl = requestUrls(mockRequest).find((url) => url.includes('/onecall/current'))
+      const currentUrl = requestUrls(mockRequest).find((url) => url.includes('/data/2.5/weather'))
       expect(currentUrl).toContain('lang=fr')
+      expect(currentUrl).toContain('q=Paris%2CFR')
+
+      const forecastUrl = requestUrls(mockRequest).find((url) =>
+        url.includes('/data/2.5/forecast/daily'),
+      )
+      expect(forecastUrl).toContain('lang=fr')
+      expect(forecastUrl).toContain('cnt=2')
     })
   })
 

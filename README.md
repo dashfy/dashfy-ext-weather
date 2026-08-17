@@ -135,9 +135,7 @@ dashboards:
 
 ## Weather client configuration
 
-This extension uses [OpenWeatherMap One Call API 4.0](https://openweathermap.org/api/one-call-4?collection=one_call_api) for current conditions and daily forecasts. City and country are resolved to coordinates with the [Geocoding API](https://openweathermap.org/api/geocoding-api).
-
-One Call API 4.0 is a **separate OpenWeather subscription** (free daily quota, then pay-per-call). A key from the Current Weather API plan alone is not enough. Create a key and subscribe at [openweathermap.org](https://openweathermap.org/).
+This extension uses the free [Current Weather](https://openweathermap.org/current) and [Daily Forecast 16 Days](https://openweathermap.org/forecast16) APIs. City and country are passed as `q=city,country`. A standard free OpenWeatherMap key is enough — no One Call subscription is required.
 
 ### Authentication
 
@@ -147,7 +145,7 @@ An API token is **required**.
 
 1. Sign up at [OpenWeatherMap](https://openweathermap.org/)
 2. Open the [API keys](https://home.openweathermap.org/api_keys) tab in your account
-3. Copy the key and subscribe to One Call API 4.0 on the [pricing page](https://openweathermap.org/price)
+3. Copy the key (the free Current Weather & Forecast plan is enough)
 
 #### Configuration options
 
@@ -190,8 +188,6 @@ createWeatherClient({
 | `combined` | `city`, `country`, `lang`, `limit` | Current conditions plus daily forecast        |
 
 `current` and `forecast` have no built-in widget of their own — the `Weather` widget uses `combined`. They are available for custom widgets.
-
-The client geocodes `city` + `country` once and caches the coordinates in memory so later polls do not spend an extra API call.
 
 ## Available widgets
 
@@ -250,7 +246,7 @@ Show current weather and a multi-day forecast for a given city and country.
   rows: 1
 ```
 
-`lang` accepts the language codes documented by [One Call API 4.0](https://openweathermap.org/api/one-call-4?collection=one_call_api) (for example `en`, `fr`, `es`, `pt_br`, `zh_cn`).
+`lang` accepts the language codes documented by the [Current Weather API](https://openweathermap.org/current) (for example `en`, `fr`, `es`, `pt_br`, `zh_cn`).
 
 ## Troubleshooting
 
@@ -260,11 +256,11 @@ Show current weather and a multi-day forecast for a given city and country.
 
 ### City not found
 
-**Solution:** Check the city name and country code (ISO 3166, for example `FR`, `JP`, `US`). The client uses `city,country` with the Geocoding API.
+**Solution:** Check the city name and country code (ISO 3166, for example `FR`, `JP`, `US`). The client queries `q=city,country`.
 
 ### 401 Unauthorized
 
-**Solution:** The API key is missing, invalid, or does not include the One Call API 4.0 subscription. Confirm the key at [API keys](https://home.openweathermap.org/api_keys) and the plan on the [pricing page](https://openweathermap.org/price).
+**Solution:** The API key is missing, invalid, or not active yet. Confirm the key at [API keys](https://home.openweathermap.org/api_keys). New keys can take a few minutes to activate.
 
 ### 429 Too Many Requests
 

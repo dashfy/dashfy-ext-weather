@@ -1,23 +1,6 @@
 import type { OpenWeatherError, WeatherUnits } from './types'
 
 /**
- * Build a stable geocode cache key from city and country.
- *
- * @param city - City name
- * @param country - Country name or ISO code
- * @returns Cache key in the form `city|country` (lowercased)
- *
- * @example
- * ```ts
- * geocodeCacheKey('Paris', 'FR')
- * // => 'paris|fr'
- * ```
- */
-export function geocodeCacheKey(city: string, country: string): string {
-  return `${city.trim().toLowerCase()}|${country.trim().toLowerCase()}`
-}
-
-/**
  * Round a temperature to the nearest integer for display.
  *
  * @param temp - Temperature value
